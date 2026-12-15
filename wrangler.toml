@@ -1,0 +1,6 @@
+# Cloudflare Workers Builds（Git 集成）配置。
+# 构建命令：npm run build   部署命令：npx wrangler deploy
+# 站点产物（site/ + 最新 Release 的 .bin）在 ./dist 下，作为静态资源发布。
+name = "wte2can"
+compatibility_date = "2026-12-18"
+assets = { directory = "./dist" }

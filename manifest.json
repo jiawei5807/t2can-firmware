@@ -1,0 +1,52 @@
+{
+  "product": "T2CAN",
+  "updated_at": "2026-12-18T11:20:00+08:00",
+  "release": "v5.2.14",
+  "boards": {
+    "2c": {
+      "name": "WeAct ESP32-S3-CAN-2CH",
+      "code": "WS2CAN",
+      "version": "V5.2.14",
+      "full": {
+        "file": "T2CAN-WS2CAN-v5.2.14-full.bin",
+        "size": 16777216,
+        "sha256": "8477cf19652c252142833adcf836fc1ec60cba994070a1006cfe9c2d20e37697"
+      },
+      "ota": {
+        "file": "T2CAN-WS2CAN-v5.2.14-ota.bin",
+        "size": 1679376,
+        "sha256": "18fe510aeb8c438d4b0460ffe0263b54cdd7394b11b878322d39c23dc4df7b3f"
+      }
+    },
+    "1c": {
+      "name": "LilyGO T-2CAN",
+      "code": "LG2C",
+      "version": "V5.2.14",
+      "full": {
+        "file": "T2CAN-LG2C-v5.2.14-full.bin",
+        "size": 16777216,
+        "sha256": "bcb530837931e07330daa483038f36d67eac05e513ecf35c860e3076bd5ef71c"
+      },
+      "ota": {
+        "file": "T2CAN-LG2C-v5.2.14-ota.bin",
+        "size": 1679440,
+        "sha256": "11219b06afd40742df551f3ef79b6b545498212c47c521a43638bfd205495dd2"
+      }
+    },
+    "3c": {
+      "name": "LilyGO T-2CAN-FD",
+      "code": "FD2G",
+      "version": "V5.2.14",
+      "full": {
+        "file": "T2CAN-FD2G-v5.2.14-full.bin",
+        "size": 16777216,
+        "sha256": "045ef76a7878cf20e6d02820637d9fd95e8236752a9831bb9a012460b9de954e"
+      },
+      "ota": {
+        "file": "T2CAN-FD2G-v5.2.14-ota.bin",
+        "size": 1684656,
+        "sha256": "07cbe4065bf7e424f2573cd050ba8e40acb5b2a9b468e4dd7ecc4d57e6c2a5da"
+      }
+    }
+  }
+}

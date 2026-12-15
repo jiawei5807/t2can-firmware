@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T2CAN 双 CAN 固件 · 在线刷写台</title>
+<meta name="description" content="T2CAN 双 CAN 固件，微雪 ESP32-S3-CAN-2CH、LilyGO T-2CAN 与 LilyGO T-2CAN-FD 分开发包。用浏览器直接写入，不拆板子、不装软件，无需任何授权码。">
+<script type="module" src="./lib/install-button.js?v=20261204e"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f5f7fa;
+    --ink: #111827;
+    --card: #ffffff;
+    --soft: #eceff4;
+    --line: rgba(17, 24, 39, .10);
+    --line-2: rgba(17, 24, 39, .06);
+    --muted: #4b5565;
+    --muted-2: #666f80;
+    --accent: #1f6f78;
+    --accent-bg: rgba(31, 111, 120, .075);
+    --ok: #16a34a;
+    --err: #dc2626;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --esp-tools-button-color: #1a1a1c;
+    --esp-tools-button-text-color: #ffffff;
+    --esp-tools-button-border-radius: 999px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0b0d14;
+      --ink: #eef0f5;
+      --card: #11141c;
+      --soft: #1a1e28;
+      --line: rgba(238, 240, 245, .12);
+      --line-2: rgba(238, 240, 245, .07);
+      --muted: #a3a9b8;
+      --muted-2: #7a8296;
+      --accent: #6fd3d8;
+      --accent-bg: rgba(111, 211, 216, .10);
+      --ok: #4cc38a;
+      --err: #e5484d;
+      --esp-tools-button-color: #f0efec;
+      --esp-tools-button-text-color: #111112;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body { overflow-x: hidden; }
+  body {
+    margin: 0; padding: 0 22px 80px; min-height: 100vh;
+    background:
+      radial-gradient(1100px 520px at 50% -12%, rgba(255,255,255,.9), rgba(255,255,255,0) 70%),
+      var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "PingFang SC", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    transition: background .5s, color .5s;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: radial-gradient(900px 480px at 50% -10%, rgba(255,255,255,.05), transparent 70%), var(--bg); }
+  }
+  .wrap { max-width: 960px; margin: 0 auto; }
+  .col { max-width: 660px; }
+
+  /* ---------- 顶栏 ---------- */
+  .bar { height: 68px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
+  .brand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+  /* 字标：三字母压紧、纵向拉高，中文跟同一套字重与拉高比例 */
+  .brand .wordmark {
+    display: inline-flex; align-items: baseline; gap: .42em;
+    font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+    font-size: 17px; font-weight: 800; line-height: .78;
+    letter-spacing: -.075em; text-indent: -.02em;
+    transform: scaleY(1.26); transform-origin: 50% 50%;
+  }
+  .brand .wordmark em {
+    font-style: normal; font-size: .93em; letter-spacing: -.02em;
+  }
+  @media (max-width: 480px) {
+    .brand .wordmark { font-size: 15.5px; transform: scaleY(1.2); }
+  }
+  .pill {
+    height: 30px; padding: 0 12px; border-radius: 15px;
+    display: flex; align-items: center; gap: 7px;
+    font-size: 11.5px; font-weight: 500; color: var(--muted);
+    background: color-mix(in srgb, var(--ink) 5.0%, transparent); box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+  @media (prefers-color-scheme: dark) { .pill { background: color-mix(in srgb, var(--ink) 6.0%, transparent); } }
+  .pill i { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); display: block; }
+  .bar-right { display: flex; align-items: center; gap: 8px; }
+  a.pill { text-decoration: none; transition: color .2s; }
+  a.pill:hover { color: var(--ink); }
+
+  /* ---------- HERO ---------- */
+  .hero { position: relative; padding: 18px 0 34px; }
+  /* 背景字标：整块底板，高度盖过两行大标题，右侧出血裁切 */
+  .ghost {
+    position: absolute; right: -26px; top: -10px;
+    font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+    font-size: clamp(200px, 30vw, 300px); font-weight: 800; line-height: .74; letter-spacing: -.09em;
+    transform: scaleY(1.14); transform-origin: 100% 0;
+    color: color-mix(in srgb, var(--ink) 4.8%, transparent); pointer-events: none; user-select: none;
+  }
+  @media (max-width: 760px) {
+    .ghost { font-size: 132px; top: 2px; right: -10px; letter-spacing: -.07em; transform: scaleY(1.1); }
+  }
+  @media (prefers-color-scheme: dark) { .ghost { color: color-mix(in srgb, var(--ink) 3.6%, transparent); } }
+  .eyebrow {
+    font-family: var(--mono); font-size: 12px; font-weight: 500;
+    letter-spacing: .02em; color: var(--muted-2);
+  }
+  h1 {
+    position: relative; margin: 0 0 20px;
+    font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", system-ui, sans-serif;
+    font-size: clamp(29px, 5.1vw, 55px); font-weight: 600;
+    line-height: 1.1; letter-spacing: -.032em; text-wrap: balance;
+  }
+  h1 b { font-weight: 400; }
+  h1 .u {
+    position: relative; white-space: nowrap;
+  }
+  h1 .u::after { content: none; }
+  .lede { margin: 0; max-width: 600px; font-size: 15px; line-height: 1.68; color: var(--muted); text-wrap: pretty; }
+  .lede b { font-weight: 600; color: var(--ink); }
+  .slogan {
+    position: relative; margin: -6px 0 16px;
+    font-size: clamp(15px, 1.7vw, 19px); line-height: 1.6; font-weight: 500;
+    letter-spacing: .01em; color: var(--ink); text-wrap: balance;
+  }
+  .slogan::before {
+    content: ""; display: inline-block; width: 20px; height: 1px;
+    background: currentColor; opacity: .32; vertical-align: 5px; margin-right: 9px;
+  }
+  .tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 22px; }
+  .gline { margin: 20px 0 0; }
+  .gline a {
+    font-size: 12.5px; color: var(--muted); text-decoration: none;
+    border-bottom: 1px solid var(--line); padding-bottom: 2px;
+  }
+  .gline a:hover { color: var(--ink); border-bottom-color: var(--ink); }
+  .tag {
+    font-size: 11.5px; padding: 6px 11px; border-radius: 999px;
+    color: var(--muted); background: color-mix(in srgb, var(--ink) 4.5%, transparent);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+  }
+  @media (prefers-color-scheme: dark) { .tag { background: color-mix(in srgb, var(--ink) 5.0%, transparent); } }
+
+  /* ---------- HERO 行动 ---------- */
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; }
+  .btn-main, .btn-alt {
+    display: inline-flex; align-items: center; justify-content: center;
+    height: 46px; padding: 0 24px; border-radius: 12px;
+    font-size: 14.5px; font-weight: 600; letter-spacing: -.01em;
+    text-decoration: none; white-space: nowrap;
+    transition: background .2s, box-shadow .2s, transform .12s;
+  }
+  .btn-main { background: var(--ink); color: var(--bg); box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+  .btn-main:hover { background: color-mix(in srgb, var(--ink) 87%, var(--bg)); }
+  .btn-alt {
+    background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 24%, transparent);
+  }
+  .btn-alt:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 44%, transparent); }
+  .btn-main:active, .btn-alt:active { transform: translateY(1px); }
+  .btn-main:focus-visible, .btn-alt:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .btn-alt .arr { margin-left: 8px; opacity: .6; }
+  @media (max-width: 480px) { .cta { gap: 10px; } .cta .btn-main, .cta .btn-alt { flex: 1 1 100%; } }
+
+  /* ---------- 两张英雄卡 ---------- */
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .duo.single { grid-template-columns: minmax(0, 560px); justify-content: center; }
+  @media (max-width: 700px) { .duo { grid-template-columns: 1fr; } }
+
+  .card-link {
+    position: relative; display: block; width: 100%; text-align: left;
+    font: inherit; color: inherit; cursor: pointer;
+    background: var(--card); border: 0; border-radius: 30px;
+    padding: 26px 26px 22px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 12px 32px -20px rgba(0,0,0,.28);
+    transition: background .4s ease, color .4s ease, transform .4s ease, box-shadow .4s ease;
+  }
+  .card-link:hover, .card-link:focus-visible {
+    background: var(--ink); color: var(--bg);
+    --muted: rgba(255,255,255,.62);
+    --line: rgba(255,255,255,.16);
+    --accent: #8fe0e4;
+    transform: translateY(-3px);
+    box-shadow: 0 18px 40px -18px rgba(0,0,0,.45);
+    outline: none;
+  }
+  .kicker {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 14px;
+  }
+  .kicker .mark {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .06em;
+    padding: 3px 7px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line);
+    text-transform: none;
+  }
+  .card-link h2 {
+    margin: 0 0 5px; font-size: 23px; font-weight: 600; letter-spacing: -.03em;
+  }
+  .card-link .desc { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+  .specs { margin-top: 22px; border-top: 1px solid var(--line); }
+  .spec {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    padding: 7px 0 0; font-size: 11.5px; color: var(--muted);
+  }
+  .spec b { font-weight: 500; color: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .spec b.mono { font-family: var(--mono); font-size: 10.5px; }
+  .meta {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+    margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--line);
+    font-size: 12px; color: var(--muted-2);
+  }
+  .meta b { font-family: var(--mono); font-size: 11px; font-weight: 400; color: var(--muted); }
+  .go { display: flex; align-items: center; gap: 6px; margin-top: 18px; font-size: 12.5px; font-weight: 600; }
+  .go span { transition: transform .4s; }
+  .card-link:hover .go span { transform: translateX(4px); }
+
+  /* ---------- 面板 ---------- */
+  .gate {
+    margin-top: 14px; position: relative;
+    background: linear-gradient(178deg, var(--card) 0%, var(--soft) 100%);
+    border-radius: 30px; padding: 30px 30px 26px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 18px 44px -28px rgba(0,0,0,.35);
+  }
+  @media (max-width: 640px) { .gate { padding: 24px 20px 22px; border-radius: 26px; } }
+  .gate-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  .gate-head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; }
+  .gate-head .hint { font-size: 11.5px; color: var(--muted-2); white-space: nowrap; }
+  @media (max-width: 520px) { .gate-head .hint { white-space: normal; } }
+  #codeHint { transition: color .3s; }
+  .gate-row { display: flex; gap: 9px; }
+  @media (max-width: 560px) { .gate-row { flex-wrap: wrap; } }
+  #code {
+    flex: 1; min-width: 0; height: 58px; padding: 0 18px;
+    border-radius: 16px; border: 1px solid var(--line); background: var(--card);
+    color: var(--ink); font-family: var(--mono); font-size: 17px; letter-spacing: .04em;
+    outline: none;
+    transition: border-color .2s, box-shadow .2s, background .2s;
+  }
+  #code::placeholder { color: var(--muted-2); letter-spacing: .05em; font-family: inherit; font-size: 15px; }
+  #code:focus { border-color: var(--ink); box-shadow: 0 0 0 4px var(--line-2); }
+  #go {
+    height: 58px; padding: 0 26px; border-radius: 16px; border: 0; cursor: pointer;
+    background: var(--ink); color: var(--bg); font-size: 14.5px; font-weight: 600;
+    letter-spacing: .01em; transition: opacity .2s, transform .1s; white-space: nowrap;
+  }
+  @media (max-width: 560px) { #go { flex: 1 1 100%; } }
+  #go:hover { opacity: .87; }
+  #go:active { transform: scale(.985); }
+  #go[disabled] { opacity: .4; cursor: default; }
+
+  .msg { margin: 13px 0 0; font-size: 12.5px; line-height: 1.6; display: none; }
+  .msg.show { display: block; }
+  .msg.bad { color: var(--err); }
+  .msg.good { color: var(--ok); }
+  .msg.warn { color: var(--muted); }
+
+  .coffee {
+    display: flex; gap: 11px; align-items: flex-start; text-wrap: pretty;
+    margin-top: 20px; padding: 13px 15px; border-radius: 17px;
+    background: var(--soft); box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--muted);
+    font-size: 13.5px; line-height: 1.7;
+  }
+  .coffee svg { flex: none; margin-top: 1px; color: var(--accent); }
+  .coffee b { color: var(--ink); font-weight: 600; }
+  .note { margin: 14px 0 0; font-size: 13px; line-height: 1.7; color: var(--muted); text-wrap: pretty; }
+
+  .nokey {
+    display: flex; gap: 18px; align-items: center;
+    margin: 18px 0 0; padding-top: 18px; border-top: 1px solid var(--line-2);
+  }
+  .nokey p { flex: 1; margin: 0; font-size: 12.5px; line-height: 1.72; color: var(--muted-2); text-wrap: pretty; }
+  .nokey b { color: var(--ink); font-weight: 600; }
+  .nokey a { display: none; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
+  .nokey img {
+    display: block; width: 82px; height: 82px; border-radius: 9px;
+    background: #fff; border: 1px solid var(--line); padding: 4px;
+  }
+  .nokey figure { flex: none; margin: 0; text-align: center; }
+  .nokey figcaption { margin-top: 6px; font-size: 10.5px; letter-spacing: .03em; color: var(--muted-2); }
+  @media (max-width: 620px) {
+    .nokey figure { display: none; }
+    .nokey a { display: inline; }
+  }
+
+  /* ---------- 刷写 ---------- */
+  #flashPanel { display: none; }
+  #flashPanel.show { display: block; animation: rise .5s cubic-bezier(.2,.7,.3,1) both; }
+  #modePicker, #otaPanel { display: none; }
+  #modePicker.show, #otaPanel.show { display: block; animation: rise .5s cubic-bezier(.2,.7,.3,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- 方式选择卡（线刷 / OTA） ---------- */
+  #modePicker .duo { margin-top: 4px; }
+  .card-link[disabled] {
+    cursor: default; opacity: .45;
+    background: var(--card); color: var(--ink);
+    transform: none; box-shadow: 0 1px 2px rgba(0,0,0,.05);
+  }
+  .card-link[disabled]:hover, .card-link[disabled]:focus-visible {
+    background: var(--card); color: var(--ink);
+    --muted: #4b5565; --line: rgba(17, 24, 39, .10); --accent: #1f6f78;
+    transform: none; box-shadow: 0 1px 2px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    .card-link[disabled]:hover, .card-link[disabled]:focus-visible {
+      --muted: #a3a9b8; --line: rgba(238, 240, 245, .12); --accent: #6fd3d8;
+    }
+  }
+  .card-link .must {
+    display: block; margin-top: 16px; padding: 10px 12px; border-radius: 12px;
+    background: var(--accent-bg); border-left: 3px solid var(--accent);
+    font-size: 12px; line-height: 1.62; color: var(--ink);
+  }
+  .card-link .must b { font-weight: 600; }
+  .card-link .must.usedonly { display: none; }
+  .card-link[disabled] .must.usedonly { display: block; }
+  .card-link[disabled] .must.usedonly + .must { display: none; }
+  .card-link[disabled] .go { display: none; }
+
+  /* ---------- OTA 面板 ---------- */
+  .dl {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 54px; padding: 0 28px; border-radius: 16px; border: 0; cursor: pointer;
+    background: var(--ink); color: var(--bg); font-size: 14.5px; font-weight: 600;
+    text-decoration: none; letter-spacing: .01em; transition: opacity .2s, transform .1s;
+  }
+  .dl:hover { opacity: .87; }
+  .dl:active { transform: scale(.985); }
+  .otaarea { text-align: center; padding: 22px 0 4px; }
+  .otasteps { margin: 20px auto 0; max-width: 430px; text-align: left; }
+  .otasteps h3 { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
+  .otasteps ol { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+  .otasteps li {
+    counter-increment: s; position: relative; padding-left: 30px;
+    font-size: 13px; line-height: 1.7; margin-bottom: 11px; color: var(--muted);
+  }
+  .otasteps li:last-child { margin-bottom: 0; }
+  .otasteps li::before {
+    content: counter(s); position: absolute; left: 0; top: 1px;
+    width: 21px; height: 21px; border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 5.5%, transparent); color: var(--ink);
+    font-size: 10.5px; font-weight: 600; display: flex; align-items: center; justify-content: center;
+  }
+  .otasteps li b { font-weight: 600; color: var(--ink); }
+  .otasteps code { font-family: var(--mono); font-size: 11.4px; background: var(--soft);
+    border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 5px; color: var(--ink); }
+  .backline {
+    display: block; margin: 18px auto 0; border: 0; background: none; cursor: pointer;
+    font: inherit; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); padding: 0 0 2px;
+  }
+  .backline:hover { color: var(--ink); border-bottom-color: var(--ink); }
+
+  .fwrow { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 12px; }
+  .fwrow .k { color: var(--muted); }
+  .fwrow .v { font-variant-numeric: tabular-nums; font-weight: 500; }
+  .fwrow .v.mono { font-family: var(--mono); font-size: 10.5px; }
+  .flasharea { text-align: center; padding: 22px 0 4px; }
+  esp-web-install-button { font-size: 15px; }
+  .tip { font-size: 13px; line-height: 1.7; color: var(--muted); margin: 15px auto 0; max-width: 430px; text-wrap: pretty; }
+  .tip b { color: var(--ink); font-weight: 600; }
+  .pickline {
+    text-align: left; margin: 14px auto 0; max-width: 430px; border-radius: 12px;
+    background: var(--accent-bg); border-left: 3px solid var(--accent);
+    padding: 11px 14px 11px 13px; font-size: 12.4px; line-height: 1.62; color: var(--ink);
+  }
+  .pickline b { font-weight: 600; }
+  .pickline .no { color: var(--muted); }
+  .pickline code { font-family: var(--mono); font-size: 11.4px; background: var(--soft);
+    border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 5px; color: var(--ink); }
+  .bootline {
+    text-align: left; margin: 10px auto 0; max-width: 430px; border-radius: 12px;
+    background: var(--soft); border-left: 3px solid var(--line-2);
+    padding: 11px 14px 11px 13px; font-size: 12.4px; line-height: 1.62; color: var(--ink);
+  }
+  .hwline {
+    display: none; text-align: left; margin: 14px auto 0; max-width: 430px; border-radius: 12px;
+    background: var(--card); box-shadow: inset 0 0 0 1px var(--line);
+    padding: 11px 14px 11px 13px; font-size: 12.4px; line-height: 1.62; color: var(--muted);
+  }
+  .hwline b { font-weight: 600; color: var(--ink); }
+  .hwline code {
+    font-family: var(--mono); font-size: 11.4px; background: var(--soft);
+    border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 5px; color: var(--ink);
+  }
+  .bootline b { font-weight: 600; }
+  .bootline .no { color: var(--muted); }
+  .bootline code { font-family: var(--mono); font-size: 11.4px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; color: var(--ink); }
+  .bootline kbd { font-family: var(--mono); font-size: 11px; font-weight: 600; background: var(--card);
+    border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px;
+    padding: 1.5px 6px; color: var(--ink); }
+  .drvline { font-size: 12px; line-height: 1.6; color: var(--muted-2); margin: 9px auto 0; max-width: 430px; }
+  .drvline a { color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(143, 95, 12, .32); }
+  .drvline a:hover { border-bottom-color: var(--accent); }
+  #fallback {
+    display: none; text-align: left; margin-bottom: 16px; border-radius: 15px;
+    padding: 14px 16px; font-size: 12.5px; line-height: 1.65;
+    background: var(--accent-bg); color: var(--accent);
+  }
+
+  /* ---------- 章节 ---------- */
+  section.block { margin-top: 68px; }
+  @media (max-width: 640px) { section.block { margin-top: 50px; } }
+  .sh { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+  .sh h2 {
+    margin: 0; font-size: clamp(24px, 3.4vw, 32px); font-weight: 300; letter-spacing: -.045em;
+  }
+  .sh p { margin: 0; max-width: 360px; font-size: 13px; line-height: 1.7; color: var(--muted); text-align: right; text-wrap: balance; }
+  @media (max-width: 700px) { .sh { display: block; } .sh p { text-align: left; margin-top: 10px; max-width: none; } }
+
+  /* ---------- 三个价值点 ---------- */
+  .vals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 860px) { .vals { grid-template-columns: 1fr; } }
+  .vp {
+    background: var(--card); border-radius: 26px; padding: 26px 24px 22px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04);
+    display: flex; flex-direction: column;
+  }
+  .vp .num {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .14em;
+    color: var(--accent); margin-bottom: auto;
+  }
+  .vp h3 { margin: 26px 0 8px; font-size: 17px; font-weight: 600; letter-spacing: -.02em; line-height: 1.35; }
+  .vp p { margin: 0; font-size: 13px; line-height: 1.7; color: var(--muted); }
+  .vp .metric {
+    display: flex; align-items: baseline; gap: 6px;
+    margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line-2);
+  }
+  .vp .metric b { font-size: 26px; font-weight: 500; letter-spacing: -.03em; font-variant-numeric: tabular-nums; margin-left: 6px; }
+  .vp .metric span { font-size: 11px; color: var(--muted-2); }
+
+  /* ---------- 界面展示 ---------- */
+  .ui { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .shot { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .shot img {
+    width: 100%; max-width: 330px; height: auto; display: block; border-radius: 26px;
+    box-shadow: 0 18px 40px rgba(0,0,0,.13), 0 0 0 1px var(--line);
+  }
+  .shot figcaption { font-size: 11.5px; letter-spacing: .06em; color: var(--muted-2); font-family: var(--mono); }
+  .uipoints { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 6px; }
+  .uipoints > div { background: var(--card); border-radius: 20px; padding: 18px 20px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .uipoints b { display: block; font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; margin-bottom: 6px; }
+  .uipoints span { display: block; font-size: 12.5px; line-height: 1.68; color: var(--muted); }
+  .uiNote { margin: 24px 0 0; font-size: 11.5px; color: var(--muted-2); }
+  @media (max-width: 860px) { .ui { grid-template-columns: 1fr 1fr; } .ui .shot:nth-child(3) { grid-column: 1 / -1; } }
+  @media (max-width: 560px) {
+    .ui { grid-template-columns: 1fr; gap: 22px; }
+    .ui .shot:nth-child(3) { grid-column: auto; }
+    .shot img { border-radius: 20px; }
+    .uipoints { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- 烧录弹窗 ---------- */
+  .dlgs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .dlg {
+    margin: 0; position: relative; display: flex; flex-direction: column;
+    background: var(--card); border-radius: 22px; padding: 18px 20px 20px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  .dlg .dn {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em;
+    color: var(--accent); margin-bottom: 12px;
+  }
+  .dlg .ph {
+    height: 232px; display: flex; align-items: center; justify-content: center;
+    border-radius: 14px; background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+  }
+  .dlg .ph img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; }
+  .dlg figcaption { margin-top: 16px; font-size: 12.8px; line-height: 1.7; color: var(--muted); }
+  .dlg figcaption b { display: block; margin-bottom: 3px; font-size: 14px; font-weight: 600; color: var(--ink); letter-spacing: -.01em; }
+  @media (prefers-color-scheme: dark) { .dlg .ph { background: color-mix(in srgb, var(--ink) 6.5%, transparent); } }
+  @media (max-width: 720px) { .dlgs { grid-template-columns: 1fr; } .dlg .ph { height: 200px; } }
+  #flashSteps .uiNote { margin-top: 16px; }
+
+  /* ---------- 诊断页 ---------- */
+  .diagrow {
+    display: grid; grid-template-columns: 300px 1fr; gap: 44px; align-items: start;
+    margin-top: 40px; padding-top: 36px; border-top: 1px solid var(--line-2);
+  }
+  .diagtxt { padding-top: 6px; }
+  .diagtxt h3 { margin: 0 0 12px; font-size: clamp(20px, 2.4vw, 25px); font-weight: 500; letter-spacing: -.03em; }
+  .diagtxt p { margin: 0 0 16px; font-size: 13.5px; line-height: 1.75; color: var(--muted); max-width: 520px; }
+  .diagtxt ul { margin: 0 0 16px; padding: 0; list-style: none; max-width: 520px; }
+  .diagtxt li {
+    position: relative; padding-left: 15px; margin-bottom: 9px;
+    font-size: 13px; line-height: 1.7; color: var(--muted);
+  }
+  .diagtxt li::before { content: ""; position: absolute; left: 0; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+  .diagtxt li b { color: var(--ink); font-weight: 600; }
+  .diagNote { font-size: 12px !important; color: var(--muted-2) !important; margin: 0 !important; }
+  @media (max-width: 760px) {
+    .diagrow { grid-template-columns: 1fr; gap: 22px; margin-top: 30px; padding-top: 28px; }
+    .diagrow .shot img { max-width: 300px; }
+  }
+
+  /* ---------- 免责 ---------- */
+  .legal {
+    background: var(--card); border-radius: 26px; padding: 26px 28px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  .legal p { margin: 0 0 13px; max-width: 780px; font-size: 12.8px; line-height: 1.78; color: var(--muted); }
+  .legal p:last-child { margin-bottom: 0; }
+  .legal b { color: var(--ink); font-weight: 600; }
+  @media (max-width: 620px) { .legal { padding: 22px 20px; } .legal p { font-size: 12.5px; } }
+
+  /* ---------- 步骤/注意 ---------- */
+  .two { display: grid; grid-template-columns: 1.15fr .85fr; gap: 14px; align-items: start; }
+  @media (max-width: 800px) { .two { grid-template-columns: 1fr; } }
+  .box { background: var(--card); border-radius: 26px; padding: 26px 24px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .box h3 { margin: 0 0 16px; font-size: 13px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
+  .box h3 small { font-size: 11px; font-weight: 400; color: var(--muted-2); }
+  ol { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+  ol li {
+    counter-increment: s; position: relative; padding-left: 30px;
+    font-size: 13.2px; line-height: 1.7; margin-bottom: 12px; color: var(--muted);
+  }
+  ol li:last-child { margin-bottom: 0; }
+  ol li::before {
+    content: counter(s); position: absolute; left: 0; top: 1px;
+    width: 21px; height: 21px; border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 5.5%, transparent); color: var(--ink);
+    font-size: 10.5px; font-weight: 600; display: flex; align-items: center; justify-content: center;
+  }
+  @media (prefers-color-scheme: dark) { ol li::before { background: color-mix(in srgb, var(--ink) 8.0%, transparent); } }
+  ol li b { font-weight: 600; color: var(--ink); }
+  kbd {
+    font-family: var(--mono); font-size: 10.5px; padding: 1px 5px; border-radius: 5px;
+    background: color-mix(in srgb, var(--ink) 5.0%, transparent); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink);
+  }
+  @media (prefers-color-scheme: dark) { kbd { background: color-mix(in srgb, var(--ink) 7.0%, transparent); } }
+  ul.warn { margin: 0; padding: 0; list-style: none; }
+  ul.warn li {
+    position: relative; padding-left: 15px; margin-bottom: 10px;
+    font-size: 13px; line-height: 1.7; color: var(--muted);
+  }
+  ul.warn li:last-child { margin-bottom: 0; }
+  ul.warn li::before { content: ""; position: absolute; left: 0; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+  ul.warn b { color: var(--ink); font-weight: 600; }
+
+  footer {
+    margin-top: 72px; padding-top: 26px; border-top: 1px solid var(--line-2);
+    display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+    font-size: 11px; line-height: 1.75; color: var(--muted-2);
+  }
+  footer .r { text-align: right; }
+  @media (max-width: 640px) { footer { display: block; } footer .r { text-align: left; margin-top: 10px; } }
+
+  /* ---------- 章节（统一节奏） ---------- */
+  .v5only { display: none; }
+  body.v5front .v5only, html.v5front .v5only { display: block; }
+  body.v5front .v4only, html.v5front .v4only { display: none; }
+
+  .ch { margin-top: 104px; }
+  .ch-head {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+    gap: 32px; align-items: end;
+    padding-bottom: 24px; margin-bottom: 36px;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .ch-num { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: var(--accent); margin-bottom: 14px; }
+  .ch-head h2 { margin: 0; font-size: clamp(26px, 3.4vw, 34px); font-weight: 500; letter-spacing: -.035em; line-height: 1.25; text-wrap: balance; }
+  .ch-head p { margin: 0; font-size: 14px; line-height: 1.7; color: var(--muted); text-wrap: balance; }
+  @media (max-width: 820px) { .ch { margin-top: 72px; } .ch-head { grid-template-columns: 1fr; gap: 12px; margin-bottom: 28px; } }
+
+  /* 章节正文：现象 / 原理 / 结果 三段式 */
+  .say { margin: 0 0 20px; max-width: 660px; font-size: 15px; line-height: 1.78; color: var(--muted); }
+  .say b { color: var(--ink); font-weight: 600; }
+  .say:last-child { margin-bottom: 0; }
+
+  /* 01 上电时序：一根竖轨，三个节点 */
+  .seq {
+    margin: 36px 0 0; padding: 28px 28px 26px;
+    background: var(--card); border-radius: 26px; box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  .seq > figcaption { font-family: var(--mono); font-size: 11.5px; letter-spacing: .04em; color: var(--muted-2); margin-bottom: 24px; }
+  .seq-rail { margin: 0; padding: 0; list-style: none; position: relative; }
+  .seq-rail::before { content: ""; position: absolute; left: 5px; top: 10px; bottom: 10px; width: 1px; background: var(--line); }
+  .seq-node { position: relative; padding: 0 0 28px 30px; }
+  .seq-node:last-child { padding-bottom: 0; }
+  .seq-node::before {
+    content: ""; position: absolute; left: 1px; top: 6px; width: 9px; height: 9px; border-radius: 50%;
+    background: var(--card); box-shadow: inset 0 0 0 1.5px var(--muted-2);
+  }
+  .seq-node.key::before { background: var(--ink); box-shadow: none; }
+  .seq-t { display: block; margin-bottom: 10px; font-size: 13.5px; font-weight: 600; }
+  .seq-a, .seq-b { margin: 0 0 8px; font-size: 14px; line-height: 1.75; color: var(--muted); }
+  .seq-b { font-size: 13px; color: var(--muted-2); }
+  .seq-a:last-child, .seq-b:last-child { margin-bottom: 0; }
+  .seq-tag { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; margin-right: 10px; color: var(--muted); }
+  .seq-a .seq-tag { color: var(--accent); }
+  @media (max-width: 640px) { .seq { padding: 22px 20px 20px; border-radius: 22px; } }
+
+  /* 两张 / 三张截图并排 */
+  .figs2, .figs3 { display: grid; gap: 18px; margin: 36px 0 0; align-items: stretch; }
+  .figs2 { grid-template-columns: 1fr 1fr; }
+  .figs3 { grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 860px) { .figs2, .figs3 { grid-template-columns: 1fr; gap: 22px; } }
+  .figs2 .fig, .figs3 .fig { margin: 0; display: flex; flex-direction: column; }
+  .figs2 .fig img, .figs3 .fig img { max-width: none; }
+  .figs2 .fig figcaption, .figs3 .fig figcaption { margin-top: auto; padding-top: 12px; }
+
+  /* 02 调优：标题在左，叙事在右 */
+  .tune { margin: 0; }
+  .tn { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 36px; padding: 30px 0; border-top: 1px solid var(--line-2); }
+  .tn:last-child { border-bottom: 1px solid var(--line-2); }
+  .tn h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.02em; line-height: 1.4; }
+  .tn-sym { margin: 0 0 12px; font-size: 16px; line-height: 1.6; color: var(--ink); text-wrap: pretty; }
+  .tn p { margin: 0 0 12px; max-width: 640px; font-size: 14px; line-height: 1.78; color: var(--muted); text-wrap: pretty; }
+  .tn p:last-child { margin-bottom: 0; }
+  @media (max-width: 820px) { .tn { grid-template-columns: 1fr; gap: 12px; padding: 24px 0; } }
+
+  /* 03 六个功能：原厂 → 现在 → 条件 */
+  .six { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 36px 0 0; }
+  @media (max-width: 900px) { .six { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { .six { grid-template-columns: 1fr; } }
+  .sx {
+    display: flex; flex-direction: column;
+    background: var(--card); border-radius: 24px; padding: 24px 22px 20px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  .sx h4 { margin: 0 0 18px; font-size: 17px; font-weight: 600; letter-spacing: -.02em; line-height: 1.35; }
+  .sx dt { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; color: var(--muted-2); margin-bottom: 4px; }
+  .sx dd { margin: 0 0 16px; font-size: 13.5px; line-height: 1.72; color: var(--muted); text-wrap: pretty; }
+  .sx dd.was { color: var(--muted); }
+  .sx dd.now { color: var(--ink); }
+  .sx .cond {
+    margin: auto 0 0; padding-top: 14px; border-top: 1px solid var(--line-2);
+    font-size: 12px; line-height: 1.68; color: var(--muted-2); text-wrap: pretty;
+  }
+
+  /* 截图 */
+  .fig { margin: 36px 0 0; }
+  .fig img { width: 100%; max-width: 820px; height: auto; display: block; margin: 0 auto; border-radius: 20px; box-shadow: 0 0 0 1px var(--line), 0 18px 40px rgba(0, 0, 0, .10); }
+  .fig figcaption { margin-top: 12px; font-family: var(--mono); font-size: 11.5px; letter-spacing: .04em; color: var(--muted-2); }
+
+  /* 界面区三条注解 */
+  .uinote { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin: 32px 0 0; }
+  @media (max-width: 820px) { .uinote { grid-template-columns: 1fr; gap: 18px; } }
+  .uinote h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; letter-spacing: -.01em; }
+  .uinote p { margin: 0; font-size: 13px; line-height: 1.72; color: var(--muted); text-wrap: pretty; }
+
+  .note { margin: 28px 0 0; font-size: 12.5px; line-height: 1.75; color: var(--muted-2); text-wrap: pretty; }
+  .note b { color: var(--muted); font-weight: 600; margin-right: 6px; }
+
+</style>
+<link rel="stylesheet" href="./ui/aura.css">
+<script src="./ui/aura.js"></script>
+<script>
+  // V5 卖点开关：V5 已在 2026-12-11 转为前台。?v5=0 可临时回到 V4 文案，用于对照。
+  window.__T2_V5_FRONT__ = true;
+  (function () {
+    var m = /[?&]v5=(1|0)\b/.exec(location.search);
+    var on = m ? m[1] === "1" : window.__T2_V5_FRONT__;
+    if (on) document.documentElement.className += " v5front";
+  })();
+</script></head>
+
+<body>
+<div class="wrap">
+
+  <header class="bar">
+    <span class="brand"><span class="dot"></span><b class="wordmark">T2CAN<em>刷写台</em></b></span>
+    <span class="bar-right">
+      <span class="pill"><i></i>固件已就绪</span>
+      <a class="pill" href="https://github.com/jiawei5807/t2can-firmware" target="_blank" rel="noopener">GitHub 仓库</a>
+    </span>
+  </header>
+
+  <div class="hero">
+    <div class="ghost" aria-hidden="true">T2CAN</div>
+    
+    <h1>2X 加固免重启的<br>T2CAN 双 CAN 固件</h1>
+    <p class="slogan">你只需花时间和精力享受旅途，剩下的我来</p>
+    <p class="lede">车机每次启动只读一遍配置。刷一次，板子赶在它开口之前把配置递过去，红绿灯控制当场就在。微雪和 LilyGO 两块板分开出包，全程在浏览器里完成，不拆板子、不装软件。</p>
+    <div class="cta">
+      <a class="btn-main" href="#boards">选择板子，开始刷写</a>
+      <a class="btn-alt" href="./guide.html" data-keep="">看图文教程（8 步）<span class="arr">→</span></a>
+    </div>
+  </div>
+
+  <!-- ===== 两张英雄卡：按硬件选 ===== -->
+  <div class="duo" id="boards">
+    <button class="card-link" type="button" data-sku="2c" data-prefix=" T2 开头或无开头的" data-hw="微雪 2CAN 板">
+      <h2>微雪 2CAN 板</h2>
+      <p class="desc">ESP32-S3-CAN-2CH · 双 CAN · 隔离收发</p>
+      <div class="meta"><span>固件 V5.2.14</span><b class="mono" id="sha2c">8477cf19…</b></div>
+      <span class="go">开始刷写 <span>→</span></span>
+    </button>
+
+    <button class="card-link" type="button" data-sku="1c" data-prefix=" L2 开头或无开头的" data-hw="LilyGO 2CAN 板（不带 FD）">
+      <h2>LilyGO 2CAN 板</h2>
+      <p class="desc">T-2CAN · 双 CAN · 不带 FD</p>
+      <div class="meta"><span>固件 V5.2.14</span><b class="mono">bcb53083…</b></div>
+      <span class="go">开始刷写 <span>→</span></span>
+    </button>
+    <button class="card-link" type="button" data-sku="3c" data-prefix=" FD 开头的" data-hw="LilyGO 2CAN-FD 板">
+      <h2>LilyGO 2CAN-FD 板</h2>
+      <p class="desc">T-2CAN-FD · 双 CAN · MCP2518FD</p>
+      <div class="meta"><span>固件 V5.2.14</span><b class="mono">045ef76a…</b></div>
+      <span class="go">开始刷写 <span>→</span></span>
+    </button>
+  </div><!-- ===== 方式选择：线刷 / OTA ===== -->
+  <section class="gate" id="modePicker">
+    <div class="gate-head">
+      <h2>选一种方式</h2>
+      <span class="hint" id="modeHint">—</span>
+    </div>
+
+    <div class="duo">
+      <button class="card-link" type="button" id="modeUsb">
+        <span class="kicker">首次刷机 · 排 BUG <span class="mark">USB</span></span>
+        <h2>USB 线刷</h2>
+        <p class="desc">整片 16 MB 写入，分区表和 NVS 一起重建。</p>
+        <div class="specs">
+          <div class="spec"><span>要准备</span><b>电脑 + 数据线</b></div>
+          <div class="spec"><span>耗时</span><b>2 分钟</b></div>
+          <div class="spec"><span>原有设置</span><b>全部清空</b></div>
+        </div>
+        <span class="must"><b>新板子第一次刷，只能走这条。</b>V5 的 NVS 分区是 256 KB，V4 只有 20 KB，OTA 不改分区表，老布局升上来会缺空间。刷完 Wi-Fi 和车型要重新填。</span>
+        <span class="go">走线刷 <span>→</span></span>
+      </button>
+
+      <button class="card-link" type="button" id="modeOta">
+        <span class="kicker">已经是 V5 <span class="mark">OTA</span></span>
+        <h2>OTA 更新</h2>
+        <p class="desc">下载固件包，在板子网页里上传。</p>
+        <div class="specs">
+          <div class="spec"><span>要准备</span><b>手机或电脑</b></div>
+          <div class="spec"><span>耗时</span><b>1 分钟</b></div>
+          <div class="spec"><span>原有设置</span><b>全部保留</b></div>
+        </div>
+        <span class="must"><b>板子必须已经在 V5。</b>更早的固件不认识新包，传上去会校验失败。板子还没刷过、或者还在 V4，先走左边线刷。</span>
+        <span class="go">下载固件包 <span>→</span></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ===== OTA 下载 ===== -->
+  <section class="gate" id="otaPanel">
+    <div class="gate-head">
+      <h2>下载固件包，在板子网页里上传</h2>
+      <span class="hint" id="otaName">—</span>
+    </div>
+    <div class="fwrow"><span class="k">固件版本</span><span class="v" id="otaVer">—</span></div>
+    <div class="fwrow"><span class="k">固件包</span><span class="v" id="otaSize">—</span></div>
+    <div class="fwrow"><span class="k">SHA256</span><span class="v mono" id="otaSha">—</span></div>
+
+    <div class="otaarea">
+      <a class="dl" id="otaDl" href="#" download="">下载固件包</a>
+
+      <div class="otasteps">
+        <h3>下载之后怎么做</h3>
+        <ol>
+          <li>手机或电脑连上板子的热点 <b>T2CAN-</b> 开头（默认密码 <b>12345678</b>），浏览器打开 <code>192.168.4.1</code>。</li>
+          <li>进 <b>设置 → 系统 → 固件在线更新</b>。</li>
+          <li>点 <b>选择固件包</b>，选中刚下载的 <code>.bin</code> 文件，再点 <b>上传并刷写</b>。</li>
+          <li>进度条走完，板子自己重启。车型、Wi-Fi、S3XY 配对都还在，不用重填。</li>
+        </ol>
+      </div>
+      <button class="backline" type="button" id="otaBack">← 回到方式选择</button>
+    </div>
+  </section>
+
+  <!-- ===== 刷写 ===== -->
+  <section class="gate" id="flashPanel">
+    <div class="gate-head">
+      <h2>连接板子并写入</h2>
+      <span class="hint" id="fwName">—</span>
+    </div>
+    <div class="fwrow"><span class="k">适用硬件</span><span class="v" id="fwHw">—</span></div>
+    <div class="fwrow"><span class="k">整片镜像</span><span class="v" id="fwSize">—</span></div>
+    <div class="fwrow"><span class="k">写入地址</span><span class="v mono">0x000000</span></div>
+    <div class="fwrow"><span class="k">SHA256</span><span class="v mono" id="fwSha">—</span></div>
+
+    <div class="flasharea">
+      <div id="fallback">
+        <b>这个浏览器用不了。</b>Web Serial 只在电脑版 <b>Chrome</b> / <b>Edge</b> 里可用，
+        Safari、Firefox、手机浏览器都不支持。请换电脑版 Chrome 打开本页。
+      </div>
+      <div id="btnHost"></div>
+      <div class="hwline" id="hwLine2c">
+        <b>微雪 ESP32-S3-CAN-2CH：</b>唯一的 Type-C 直连 ESP32-S3 原生 USB，列表里显示 <code>USB JTAG/serial debug unit</code>（或简写 <code>USB JTAG</code>）。
+        <b>不用装驱动</b>，Win10/11 和 macOS 都自带。只插这根 USB-C，板上 7~36V 端子先别接。
+      </div>
+      <div class="hwline" id="hwLine1c">
+        <b>LilyGO T-2CAN：</b>板上也是 ESP32-S3 原生 USB（USB OTG Type-C），列表里同样显示 <code>USB JTAG/serial debug unit</code>——
+        <b>跟微雪是同一条路，一样不用装驱动</b>，它没有外接 USB 转串口芯片，装 CH340 那类驱动对它没用。
+        只插这根 USB-C，CAN 端子先别接。
+      </div>
+      <div class="pickline">
+        <b>弹窗里先点中板子那一行</b>（名字带 <code>USB JTAG</code> 或 <code>CH340</code>），<b>右下角「连接」才会变亮。</b><br>
+        <span class="no">蓝牙、音箱、<code>Wireless_Device</code> 那些不是板子，选了会一直转圈。认名字，别认第几个。</span>
+      </div>
+      <div class="bootline">
+        <b>刷过固件的板子（不是全新空板）看这条：</b><br>
+        按住 <kbd>BOOT</kbd> 别松 → 点一下 <kbd>RESET</kbd>（有的板子标 <kbd>EN</kbd>／<kbd>RST</kbd>）→ 松开 <kbd>BOOT</kbd><br>
+        然后再点上面的按钮连接。<b>顺序不能反</b>——那一下 <kbd>RESET</kbd> 必须在 <kbd>BOOT</kbd> 被按住的时候按，板子才肯进下载模式。<br>
+        <span class="no">板子上没有 <kbd>RESET</kbd> 键的，改成：拔掉 USB 线 → 按住 <kbd>BOOT</kbd> 别松 → 插上 USB 线 → 松开 <kbd>BOOT</kbd>。<br>
+        不做这一步，板子里正在跑的固件会一直占着 USB，弹窗只会停在 <code>Failed to initialize</code>，跟驱动和线都没关系。</span>
+      </div>
+      <p class="tip" id="flashTip">只插 USB-C，<b>不要接 CAN 线</b>。<br>整片写入会覆盖原有设置，Wi-Fi 和车型配置要重新填。</p>
+      <p class="drvline">列表里没有板子？<a href="./tools.html" data-keep="">先查是不是缺驱动 →</a></p>
+    </div>
+  </section>
+
+  <!-- ===== 三个价值点 ===== -->
+  <section class="block v4only">
+    <div class="sh">
+      <h2>为什么值得刷这一版</h2>
+      <p>让它长时间稳定跑住的，是这三件事。</p>
+    </div>
+    <div class="vals">
+      <div class="vp">
+        <div class="num">01</div>
+        <h3>2X 启动加固</h3>
+        <p>两路同时兜底，车机启动后功能自己回来。低频保护机制把线程占用压到 1/6，发热更低，也不抢总线。</p>
+        <div class="metric"><span>线程占用</span><b>1/6</b></div>
+      </div>
+      <div class="vp">
+        <div class="num">02</div>
+        <h3>原生 UI 强化</h3>
+        <p>智能辅助一键开启，车辆关键信息一屏看完。界面按原厂仪表盘的路子重做，不用一层层翻菜单。</p>
+        <div class="metric"><span>关键信息</span><b>1 屏</b></div>
+      </div>
+      <div class="vp">
+        <div class="num">03</div>
+        <h3>离线诊断</h3>
+        <p>复位原因、总线错误、堆栈余量全部本地留档。BUG 轻松排查，出问题导个诊断包就行，数据一条都不上传。</p>
+        <div class="metric"><span>上传数据</span><b>0</b></div>
+      </div>
+    </div>
+  </section>
+
+<!-- ===== V5 卖点（?v5=1 才显示；随 V5 固件包转前台时把开关改成 true） ===== -->
+<div class="v5only" id="v5Why">
+
+  <!-- ── 01 上电抢发 ── -->
+  <section class="ch">
+    <div class="ch-head">
+      <div>
+        <span class="ch-num">01</span>
+        <h2>上电抢发</h2>
+      </div>
+      <p>刷一次就够了。每次上车，红绿灯控制自己就在。</p>
+    </div>
+
+    <p class="say">车机只在启动那一刻读一遍配置，读完就锁存。原来的做法是车发一帧、板子改一帧，车机读得早就白开了。<b>V5 抢在它开口之前，先把配置递过去。</b></p>
+
+    <figure class="seq">
+      <figcaption>上电后的头几秒</figcaption>
+      <ol class="seq-rail">
+        <li class="seq-node">
+          <span class="seq-t">上电，板子先开口</span>
+          <p class="seq-a"><span class="seq-tag">V5</span>抢先递帧，趁车机还没开口连续发。</p>
+          <p class="seq-b"><span class="seq-tag">原来</span>什么都不做，等车先发。</p>
+        </li>
+        <li class="seq-node key">
+          <span class="seq-t">车机读配置，读完锁存</span>
+          <p class="seq-a">唯一的机会，错过这次它就不看了。</p>
+        </li>
+        <li class="seq-node">
+          <span class="seq-t">车开口之后</span>
+          <p class="seq-a"><span class="seq-tag">V5</span>收手，稳着跟。</p>
+          <p class="seq-b"><span class="seq-tag">原来</span>这时才发第一帧，已经白开了。</p>
+        </li>
+      </ol>
+    </figure>
+
+    <div class="figs2">
+      <figure class="fig">
+        <img src="./ui/v5/eap-card.png" alt="主页 EAP 卡片：已开启，免重启加固生效中，已补发 1296 帧" width="764" height="258" loading="lazy" decoding="async">
+        <figcaption>主页 · 加固生效中</figcaption>
+      </figure>
+      <figure class="fig">
+        <img src="./ui/v5/noreboot-card.png" alt="设置里服务模式的危险区：恢复红绿灯控制与红绿灯控制免重启两个开关，后者已开启，描述为上电后自动补发" width="748" height="296" loading="lazy" decoding="async">
+        <figcaption>设置 → 服务模式 · 危险区</figcaption>
+      </figure>
+    </div>
+
+    <p class="note"><b>适用范围</b>标准 Model 3 / Y。Model Y L 和 Model S / X 没有独立验证过。开关在设置 → 服务模式 → 危险区。</p>
+  </section>
+
+  <!-- ── 02 固件调优 ── -->
+  <section class="ch">
+    <div class="ch-head">
+      <div>
+        <span class="ch-num">02</span>
+        <h2>固件调优</h2>
+      </div>
+      <p>没人写进更新日志，但每次上车都会碰到。</p>
+    </div>
+
+    <div class="tune">
+      <article class="tn">
+        <h3>滚轮免打扰</h3>
+        <div>
+          <p class="tn-sym">一趟高速下来，音量自己就涨上去了。</p>
+          <p>滚轮动作被打断会留下一格，V5 补一个反向动作把它抵消掉。你自己正在调的那 300 毫秒，它不插队。</p>
+        </div>
+      </article>
+
+      <article class="tn">
+        <h3>无线按键</h3>
+        <div>
+          <p class="tn-sym">按键偶尔失灵，按了没反应。</p>
+          <p>现在只认整包里已验证的标记，不再被别的数据带偏。最多 3 个按键，单击、双击、长按各绑一个动作。</p>
+        </div>
+      </article>
+
+      <article class="tn">
+        <h3>休眠静默</h3>
+        <div>
+          <p class="tn-sym">车都睡了，热点还亮着。</p>
+          <p>两路 CAN 安静 10 分钟就关掉热点，任意一帧车报文过来，热点自己回来。</p>
+        </div>
+      </article>
+    </div>
+
+    <div class="figs3">
+      <figure class="fig">
+        <img src="./ui/v5/nag-tsl9-c.png" alt="方向盘提醒抑制面板切到 TSL9：方向盘输入辅助选左侧音量，仅提醒时触发，2 到 3 秒一次" width="748" height="548" loading="lazy" decoding="async">
+        <figcaption>设置 → 方向盘提醒抑制</figcaption>
+      </figure>
+      <figure class="fig">
+        <img src="./ui/v5/device-detail-c.png" alt="无线按键详情页的按键动作区块：单击、双击、长按三行各自绑定一个动作" width="780" height="445" loading="lazy" decoding="async">
+        <figcaption>设备 → 按键详情</figcaption>
+      </figure>
+      <figure class="fig">
+        <img src="./ui/v5/wireless-c.png" alt="无线连接面板的 Wi-Fi 接入点区块：Wi-Fi 名称 T2CAN-XXXX、密码留空以保留当前密码、应用 Wi-Fi 设置按钮" width="780" height="572" loading="lazy" decoding="async">
+        <figcaption>设置 → 无线连接</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ── 03 玩车实验功能 ── -->
+  <section class="ch">
+    <div class="ch-head">
+      <div>
+        <span class="ch-num">03</span>
+        <h2>玩车实验功能</h2>
+      </div>
+      <p>界面自己写着「慎点 · 存在未知风险」。</p>
+    </div>
+
+    <p class="say">六个原厂没有的功能。</p>
+
+    <div class="six">
+      <article class="sx">
+        <h4>无限距离召唤</h4>
+        <dl>
+          <dt>原厂</dt>
+          <dd class="was">只让你在 12 米内召唤。</dd>
+          <dt>现在</dt>
+          <dd class="now">把手机坐标换成车自己的，车机算出 0 米，距离限制解除。</dd>
+        </dl>
+        <p class="cond">蓝牙能连到就能召唤</p>
+      </article>
+
+      <article class="sx">
+        <h4>远光汪惩戒者</h4>
+        <dl>
+          <dt>原厂</dt>
+          <dd class="was">对向开远光，你只能忍着。</dd>
+          <dt>现在</dt>
+          <dd class="now">连拉三下远光拨杆，远光高频闪；再拉一下就停。</dd>
+        </dl>
+        <p class="cond">无拨杆车型没有这个手势</p>
+      </article>
+
+      <article class="sx">
+        <h4>急刹尾灯爆闪</h4>
+        <dl>
+          <dt>原厂</dt>
+          <dd class="was">刹车灯只会常亮。</dd>
+          <dt>现在</dt>
+          <dd class="now">踩刹车时尾灯高频闪烁，防后车追尾。</dd>
+        </dl>
+        <p class="cond">车速高于 8 km/h 才触发</p>
+      </article>
+
+      <article class="sx">
+        <h4>AP 手动远光</h4>
+        <dl>
+          <dt>原厂</dt>
+          <dd class="was">开 AP 时远光由系统自己判断。</dd>
+          <dt>现在</dt>
+          <dd class="now">向前推拨杆就切远光，不用等系统。</dd>
+        </dl>
+        <p class="cond">仅 AP 期间生效</p>
+      </article>
+
+      <article class="sx">
+        <h4>后雾灯爆闪</h4>
+        <dl>
+          <dt>原厂</dt>
+          <dd class="was">后雾灯只能一直亮着。</dd>
+          <dt>现在</dt>
+          <dd class="now">按住右滚轮并下拨左滚轮，后雾灯连闪 20 次。</dd>
+        </dl>
+        <p class="cond">闪完自动停</p>
+      </article>
+
+      <article class="sx">
+        <h4>右滚轮切 P 档</h4>
+        <dl>
+          <dt>原厂</dt>
+          <dd class="was">停稳了得伸手去按屏幕。</dd>
+          <dt>现在</dt>
+          <dd class="now">停稳后按一下右滚轮就挂 P，行驶中按压无效。</dd>
+        </dl>
+        <p class="cond">仅无拨杆车型</p>
+      </article>
+    </div>
+
+    <figure class="fig">
+      <img src="./ui/v5/home-lab.png" alt="主页实验玩车区六宫格：急刹尾灯爆闪、AP 手动远光、远光连闪警示、后雾灯爆闪、无限距离召唤、右滚轮切 P 档" width="772" height="544" loading="lazy" decoding="async">
+      <figcaption>主页 · 实验玩车区</figcaption>
+    </figure>
+
+    <p class="note"><b>安全</b>这些功能会改变车辆行为，建议只在封闭场地验证。召唤前确认车辆四周无人无障碍。</p>
+  </section>
+
+</div>
+
+  <!-- ===== 界面展示 ===== -->
+  <!-- ===== 界面 ===== -->
+  <section class="ch" id="uiShowcase">
+    <div class="ch-head">
+      <div>
+        <span class="ch-num">界面</span>
+        <h2>刷完，手机上就是这三屏</h2>
+      </div>
+      <p>连上板子的热点，打开 192.168.4.1。不用装 App，浏览器直接进。</p>
+    </div>
+
+    <div class="ui">
+      <figure class="shot">
+        <img src="./ui/screen-home.png" data-v5src="./ui/v5/home.png" alt="主页：导航辅助状态、原厂扭矩、无线按键、转向灯状态、EAP 总开关、三个快捷开关、加速响应、电池温度与预热" data-v5alt="V5 主页：导航辅助状态、原厂扭矩、无线按键、转向灯状态、EAP 总开关、三个快捷开关、加速响应、电池温度与预热，下方是实验玩车区六宫格" width="390" height="844" loading="lazy" decoding="async">
+        <figcaption>主页 · 一屏看完</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="./ui/screen-devices.png" data-v5src="./ui/v5/devices.png" alt="设备页：无线按键的配对数量、连接状态、信号强度，以及单击、双击、长按各自绑定的动作" data-v5alt="V5 设备页：无线按键的配对数量、连接状态、信号强度，以及单击、双击、长按各自绑定的动作" width="390" height="844" loading="lazy" decoding="async">
+        <figcaption>设备 · 按键动作</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="./ui/screen-settings.png" data-v5src="./ui/v5/settings.png" alt="设置页：当前车型与总线拓扑、方向盘提醒抑制、限速提醒抑制、关闭车内监控、视觉限速、自动转向灯、红绿灯控制等开关" data-v5alt="V5 设置页：当前车型与总线拓扑、方向盘提醒抑制、限速提醒抑制、关闭车内监控、视觉限速、自动转向灯、红绿灯控制等开关" width="390" height="844" loading="lazy" decoding="async">
+        <figcaption>设置 · 功能开关</figcaption>
+      </figure>
+    </div>
+
+    <div class="uinote">
+      <div>
+        <h3>不用翻菜单</h3>
+        <p>常用的三个开关放在主页第一屏，点一下就切，其余按需进设置。</p>
+      </div>
+      <div>
+        <h3>数据来自车辆</h3>
+        <p>电池温度、电量、里程、扭矩都是总线读数，只读不写。</p>
+      </div>
+      <div>
+        <h3>本地留档</h3>
+        <p>复位原因、总线错误、堆栈余量存在板子里，导个诊断包就行，不上传。</p>
+      </div>
+    </div>
+    <p class="uiNote" id="uiShotNote">界面截图取自 V4 固件，数值是演示数据。</p>
+  </section>
+
+  <!-- ===== 刷写 ===== -->
+  <section class="ch" id="flashSteps">
+    <div class="ch-head">
+      <div>
+        <span class="ch-num">刷写</span>
+        <h2>一根线，五分钟</h2>
+      </div>
+      <p>只用一根能传数据的 USB-C 线。不用装软件。</p>
+    </div>
+
+    <div class="dlgs">
+      <figure class="dlg">
+        <span class="dn">01</span>
+        <span class="ph"><img src="./guide/dlg-confirm.png" alt="确认烧录弹窗：提示要写入的固件名称与版本，并说明设备上原有的数据会被擦除，按钮是「返回」和「开始烧录」" width="909" height="568" loading="lazy" decoding="async"></span>
+        <figcaption><b>确认烧录</b>核一下固件名对不对，点「开始烧录」。</figcaption>
+      </figure>
+      <figure class="dlg">
+        <span class="dn">02</span>
+        <span class="ph"><img src="./guide/dlg-writing.png" alt="正在烧录弹窗：圆形进度圈、百分比，以及「大约需要 2 分钟」「烧录期间请保持本页打开」的提示" width="672" height="608" loading="lazy" decoding="async"></span>
+        <figcaption><b>正在烧录</b>进度圈转完之前不要拔线。</figcaption>
+      </figure>
+      <figure class="dlg">
+        <span class="dn">03</span>
+        <span class="ph"><img src="./guide/dlg-done.png" alt="烧录完成弹窗：礼花图标、「烧录完成」字样和「完成」按钮" width="672" height="536" loading="lazy" decoding="async"></span>
+        <figcaption><b>烧录完成</b>点「完成」，按一下 RST 或拔插 USB。</figcaption>
+      </figure>
+      <figure class="dlg">
+        <span class="dn">04</span>
+        <span class="ph"><img src="./guide/dlg-error.png" alt="初始化失败弹窗：黄色警示图标，提示「初始化失败：Failed to connect with the device」，并给出按住 BOOT 再插上 USB 的解决办法" width="1232" height="688" loading="lazy" decoding="async"></span>
+        <figcaption><b>初始化失败</b>板子没进下载模式，按提示重按一次 BOOT。</figcaption>
+      </figure>
+    </div>
+
+    <div class="two">
+      <div class="box">
+        <h3>操作步骤 <small>全程在台架上完成</small></h3>
+        <ol>
+          <li>用<b>能传数据的 USB-C 线</b>把板子接到电脑，CAN1 / CAN2 端子先别接任何东西。</li>
+          <li>点 <b>选择串口并连接</b>。弹窗里<b>先点中带 <b>USB JTAG</b> 或 <b>CH340</b> 的那一行</b>，再点「连接」。</li>
+          <li>进度条跑完（16 MB，约 1~3 分钟），<b>全程不要拔线</b>。</li>
+          <li>刷完按一下 <kbd>RST</kbd> 或拔插 USB。PWR 红灯常亮、手机能搜到 <b>T2CAN-</b> 开头的热点即为成功（默认密码 <b>12345678</b>）。</li>
+          <li>连上热点，打开 <b>192.168.4.1</b> 重新设置 Wi-Fi 与车型配置。</li>
+        </ol>
+      </div>
+
+      <div class="box">
+        <h3>刷之前请确认</h3>
+        <ul class="warn">
+          <li>刷写时不接车、不接 CAN 线，只插 USB。</li>
+          <li>认不出串口：按住 <kbd>BOOT</kbd> → 点一下 <kbd>RST</kbd> → 松开 <kbd>BOOT</kbd>，再点「选择串口并连接」。</li>
+          <li>刷到一半断了不会变砖，重新插上再刷一次。</li>
+          <li>固件含主动报文注入功能，只建议在模拟器或台架上做原理验证，不建议装实车、不上公共道路。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 免责 ===== -->
+  <section class="block">
+    <div class="sh">
+      <h2>使用须知与免责</h2>
+      <p>这是改装固件，不是原厂件。动手前请把这六条看完。</p>
+    </div>
+    <div class="legal">
+      <p><b>一、用途。</b>本固件供个人做 CAN 总线技术研究与固件原理验证使用。建议在模拟器或台架上运行，<b>不建议安装于实车</b>。不得用于营运车辆，不得转售、出租，或用于任何商业运营。</p>
+      <p><b>二、风险自担。</b>刷写会改动车辆电子系统的报文与参数，可能影响整车功能、行车安全及厂家质保。是否刷写由使用者自行决定，由此产生的车辆损坏、数据丢失、人身或财产损失，由使用者自行承担。</p>
+      <p><b>三、操作条件。</b>刷写与功能确认都应在台架上完成，不得装车刷写；刷写期间不得启动车辆或行驶。</p>
+      <p><b>四、合规。</b>车辆电子系统改装在部分地区受法律法规限制。请自行确认所在地法律、年检要求及保险条款是否允许，并承担相应责任。</p>
+      <p><b>五、无担保。</b>固件按现状提供，不附带任何明示或暗示的担保，不承诺适用于任何特定车型、年款或使用场景。</p>
+      <p><b>六、数据。</b>本页面不收集车辆数据与个人信息；固件运行数据全部保存在板子本地，不上传。</p>
+    </div>
+  </section>
+
+  <footer>
+    <div>页面不收集任何个人信息。 · <a href="https://github.com/jiawei5807/t2can-firmware" target="_blank" rel="noopener">GitHub 仓库</a></div>
+    <div class="r">基于 T2CAN-Universal 编译<br>微雪 / LilyGO 双 CAN</div>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // 固件清单：版本与 SHA-256 对应 GitHub Release（v5.2.9）里的同名文件。
+  // 页面部署时会把 Release 里的 .bin 同步到本站 fw/ 目录。
+  var FW = {
+    "2c": {
+      hw: "微雪 ESP32-S3-CAN-2CH",
+      label: "微雪 2CAN 固件 · 双 CAN",
+      code: "WS2CAN",
+      version: "V5.2.14",
+      full: "T2CAN-WS2CAN-v5.2.14-full.bin",
+      ota: "T2CAN-WS2CAN-v5.2.14-ota.bin",
+      size: 16777216,
+      sha256: "8477cf19652c252142833adcf836fc1ec60cba994070a1006cfe9c2d20e37697",
+      otaSize: 1679376,
+      otaSha: "18fe510aeb8c438d4b0460ffe0263b54cdd7394b11b878322d39c23dc4df7b3f"
+    },
+    "1c": {
+      hw: "LilyGO T-2CAN",
+      label: "LilyGO 2CAN 固件 · 双 CAN（不带 FD）",
+      code: "LG2C",
+      version: "V5.2.14",
+      full: "T2CAN-LG2C-v5.2.14-full.bin",
+      ota: "T2CAN-LG2C-v5.2.14-ota.bin",
+      size: 16777216,
+      sha256: "bcb530837931e07330daa483038f36d67eac05e513ecf35c860e3076bd5ef71c",
+      otaSize: 1679440,
+      otaSha: "11219b06afd40742df551f3ef79b6b545498212c47c521a43638bfd205495dd2"
+    },
+    "3c": {
+      hw: "LilyGO 2CAN-FD",
+      label: "LilyGO 2CAN-FD 固件 · 双 CAN（MCP2518FD）",
+      code: "FD2G",
+      version: "V5.2.14",
+      full: "T2CAN-FD2G-v5.2.14-full.bin",
+      ota: "T2CAN-FD2G-v5.2.14-ota.bin",
+      size: 16777216,
+      sha256: "045ef76a7878cf20e6d02820637d9fd95e8236752a9831bb9a012460b9de954e",
+      otaSize: 1684656,
+      otaSha: "07cbe4065bf7e424f2573cd050ba8e40acb5b2a9b468e4dd7ecc4d57e6c2a5da"
+    }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var modePicker = $("modePicker"), otaPanel = $("otaPanel"), flashPanel = $("flashPanel");
+  var modeUsb = $("modeUsb"), modeOta = $("modeOta"), otaBack = $("otaBack");
+  var btnHost = $("btnHost");
+  var state = { sku: null };
+
+  function humanSize(n) {
+    if (n >= 1048576) return (n / 1048576).toFixed(1).replace(/\.0$/, "") + " MB";
+    return Math.round(n / 1024) + " KB";
+  }
+
+  function showOnly(panel) {
+    [modePicker, otaPanel, flashPanel].forEach(function (p) {
+      if (p) p.classList.toggle("show", p === panel);
+    });
+    if (panel) panel.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function applyHwHint(sku) {
+    var a = $("hwLine2c"), b = $("hwLine1c");
+    if (a) a.style.display = (sku === "2c") ? "block" : "none";
+    if (b) {
+      b.style.display = (sku === "1c" || sku === "3c") ? "block" : "none";
+      if (sku === "3c") {
+        b.innerHTML = "<b>LilyGO 2CAN-FD：</b>板上是 ESP32-S3 原生 USB（USB OTG Type-C），列表里同样显示 <code>USB JTAG/serial debug unit</code>——" +
+          "<b>和微雪同一条路，一样不用装驱动</b>。只插这根 USB-C，CAN 端子先别接。";
+      }
+    }
+  }
+
+  function selectBoard(sku) {
+    var d = FW[sku];
+    if (!d) return;
+    state.sku = sku;
+    $("modeHint").textContent = d.label + " · " + d.version;
+    modeUsb.disabled = false;
+    applyHwHint(sku);
+    showOnly(modePicker);
+  }
+
+  function buildManifest(d, sku) {
+    var base = new URL("fw/", location.href).href;
+    return {
+      name: "T2CAN " + d.label + " · " + d.version,
+      version: d.version,
+      new_install_prompt_erase: false,
+      // 不支持 Improv 配网，跳过探测，避免复位后串口断开把弹窗打死
+      new_install_improv_wait_time: 0,
+      builds: [{
+        chipFamily: "ESP32-S3",
+        parts: [{ path: base + d.full, offset: 0 }]
+      }]
+    };
+  }
+
+  function renderFirmware(sku) {
+    var d = FW[sku];
+    if (!d) return;
+    $("fwName").textContent = d.label + " · " + d.version;
+    $("fwHw").textContent = d.hw;
+    $("fwSize").textContent = humanSize(d.size);
+    $("fwSha").textContent = d.sha256.slice(0, 16) + "…";
+
+    var supportsSerial = "serial" in navigator;
+    if (!supportsSerial) {
+      $("fallback").style.display = "block";
+      $("flashTip").style.display = "none";
+      showOnly(flashPanel);
+      return;
+    }
+    $("fallback").style.display = "none";
+    $("flashTip").style.display = "";
+
+    var json = JSON.stringify(buildManifest(d, sku));
+    var url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    var btn = document.createElement("esp-web-install-button");
+    btn.setAttribute("manifest", url);
+    btnHost.innerHTML = "";
+    btnHost.appendChild(btn);
+    showOnly(flashPanel);
+  }
+
+  function renderOta(sku) {
+    var d = FW[sku];
+    if (!d) return;
+    $("otaName").textContent = d.label + " · " + d.version;
+    $("otaVer").textContent = d.version;
+    $("otaSize").textContent = humanSize(d.otaSize) + " · .bin";
+    $("otaSha").textContent = d.otaSha.slice(0, 16) + "…";
+    var a = $("otaDl");
+    a.href = "fw/" + d.ota;
+    a.setAttribute("download", d.ota);
+    showOnly(otaPanel);
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll(".duo .card-link[data-sku]"), function (card) {
+    card.addEventListener("click", function () {
+      selectBoard(card.getAttribute("data-sku"));
+    });
+  });
+
+  modeUsb.addEventListener("click", function () {
+    if (state.sku) renderFirmware(state.sku);
+  });
+  modeOta.addEventListener("click", function () {
+    if (state.sku) renderOta(state.sku);
+  });
+  otaBack.addEventListener("click", function () { showOnly(modePicker); });
+})();
+
+</script>
+
+
+<script>
+  // V5 前台：界面展示区换成 V5.1.0 截图
+  (function () {
+    if (!/v5front/.test(document.documentElement.className)) return;
+    var imgs = document.querySelectorAll("img[data-v5src]");
+    for (var i = 0; i < imgs.length; i++) {
+      var el = imgs[i];
+      el.setAttribute("src", el.getAttribute("data-v5src"));
+      el.setAttribute("alt", el.getAttribute("data-v5alt"));
+    }
+    var note = document.getElementById("uiShotNote");
+    if (note) note.textContent = "界面截图取自 V5.1 固件，数值是演示数据。";
+  })();
+</script>
+</body></html>
